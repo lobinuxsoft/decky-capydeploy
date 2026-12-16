@@ -25,6 +25,9 @@ jobs:
       - name: TypeScript check
         run: bunx tsc --noEmit --skipLibCheck
 
+      - name: Unit tests
+        run: bun test
+
       - name: Build
         run: bun run build
 
