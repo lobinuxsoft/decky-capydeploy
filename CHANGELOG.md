@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 For the full CapyDeploy project changelog, see the [main project](https://github.com/lobinuxsoft/capydeploy/blob/master/CHANGELOG.md).
 
+## [1.3.0](https://github.com/lobinuxsoft/decky-capydeploy/compare/v1.2.2...v1.3.0) (2026-12-16)
+
+
+### Features
+
+* notify about new plugin releases and update from the panel ([9704c72](https://github.com/lobinuxsoft/decky-capydeploy/commit/9704c72656bd53349942d06f5b1cf1f6efe995fa))
+* notify about new plugin releases and update from the panel ([a5b05ba](https://github.com/lobinuxsoft/decky-capydeploy/commit/a5b05badfa0c2f0136a5b407c7a779fb1c457037))
+
 ## [1.2.2](https://github.com/lobinuxsoft/decky-capydeploy/compare/v1.2.1...v1.2.2) (2026-09-13)
 
 
