@@ -89,6 +89,32 @@ export function evaluateRelease(release: GithubRelease, current: string): Plugin
   };
 }
 
+/** Outcome of a check, as shown to the user after a manual check. */
+export type CheckOutcome =
+  | { kind: "available"; update: PluginUpdate }
+  | { kind: "up-to-date" }
+  /** A newer release exists but its zip or digest is not uploaded yet. */
+  | { kind: "not-ready"; latestVersion: string };
+
+/** Classifies the latest release for a manual check. */
+export function classifyRelease(release: GithubRelease, current: string): CheckOutcome {
+  const update = evaluateRelease(release, current);
+  if (update) return { kind: "available", update };
+  if (!release.draft && !release.prerelease && isNewer(release.tag_name, current)) {
+    return { kind: "not-ready", latestVersion: parseVersion(release.tag_name)!.join(".") };
+  }
+  return { kind: "up-to-date" };
+}
+
+/** Fetches the latest release from GitHub. Throws on network or HTTP errors. */
+export async function fetchLatestRelease(): Promise<GithubRelease> {
+  const res = await fetchNoCors(RELEASES_API, {
+    headers: { Accept: "application/vnd.github+json" },
+  });
+  if (!res.ok) throw new Error(`GitHub answered HTTP ${res.status}`);
+  return (await res.json()) as GithubRelease;
+}
+
 let cache: { at: number; current: string; result: PluginUpdate | null } | null = null;
 
 /** Checks GitHub (cached for 6 hours). Never throws; returns null on error. */
@@ -97,19 +123,81 @@ export async function checkForPluginUpdate(current: string, force = false): Prom
     return cache.result;
   }
   try {
-    const res = await fetchNoCors(RELEASES_API, {
-      headers: { Accept: "application/vnd.github+json" },
-    });
-    if (!res.ok) {
-      console.warn(`[CapyDeploy] update check: HTTP ${res.status}`);
-      return cache?.result ?? null;
-    }
-    const result = evaluateRelease((await res.json()) as GithubRelease, current);
+    const result = evaluateRelease(await fetchLatestRelease(), current);
     cache = { at: Date.now(), current, result };
     return result;
   } catch (e) {
     console.warn("[CapyDeploy] update check failed:", e);
     return cache?.result ?? null;
+  }
+}
+
+/**
+ * Manual check: skips the cache and reports every outcome, errors included.
+ * Refreshes the cache so the update panel and the toast agree with it.
+ */
+export async function checkForPluginUpdateNow(current: string): Promise<CheckOutcome> {
+  const outcome = classifyRelease(await fetchLatestRelease(), current);
+  cache = {
+    at: Date.now(),
+    current,
+    result: outcome.kind === "available" ? outcome.update : null,
+  };
+  return outcome;
+}
+
+// ── Shared state for the update panel and the "Check for updates" button ──
+
+export type ManualCheckState =
+  | { kind: "idle" }
+  | { kind: "checking" }
+  | CheckOutcome
+  | { kind: "error"; message: string };
+
+export interface UpdateState {
+  /** Update offered in the panel at the top, if any. */
+  update: PluginUpdate | null;
+  manual: ManualCheckState;
+}
+
+let state: UpdateState = { update: null, manual: { kind: "idle" } };
+const listeners = new Set<() => void>();
+
+function setState(next: Partial<UpdateState>) {
+  state = { ...state, ...next };
+  listeners.forEach((fn) => fn());
+}
+
+export function getUpdateState(): UpdateState {
+  return state;
+}
+
+export function subscribeUpdateState(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
+/** Background check (cached): only ever shows a newer version. */
+export async function autoCheckForUpdate(current: string): Promise<void> {
+  const update = await checkForPluginUpdate(current);
+  setState({ update });
+}
+
+/** User-requested check: always ends in a visible result. */
+export async function manualCheckForUpdate(current: string): Promise<void> {
+  if (state.manual.kind === "checking") return;
+  setState({ manual: { kind: "checking" } });
+  try {
+    const outcome = await checkForPluginUpdateNow(current);
+    setState({
+      manual: outcome,
+      update: outcome.kind === "available" ? outcome.update : null,
+    });
+  } catch (e) {
+    console.warn("[CapyDeploy] manual update check failed:", e);
+    setState({ manual: { kind: "error", message: e instanceof Error ? e.message : String(e) } });
   }
 }
 

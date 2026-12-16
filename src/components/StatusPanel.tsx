@@ -13,6 +13,7 @@ import {
 } from "@decky/ui";
 import { call, openFilePicker } from "@decky/api";
 import { VFC } from "react";
+import CheckForUpdatesRow from "./CheckForUpdatesRow";
 import {
   FaPlug,
   FaPlugCircleXmark,
@@ -278,6 +279,8 @@ const StatusPanel: VFC<StatusPanelProps> = ({
               <span className="cd-mono">{version}</span>
             </Field>
           </PanelSectionRow>
+
+          <CheckForUpdatesRow currentVersion={version} />
 
           <PanelSectionRow>
             <Field

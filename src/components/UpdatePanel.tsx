@@ -1,37 +1,27 @@
 /**
  * UpdatePanel - shows when a newer plugin release is on GitHub and offers
- * an Update button that hands the install to Decky Loader.
+ * an Update button that hands the install to Decky Loader. The
+ * "Check for updates" button in the Info section fills the same state.
  */
 
 import { ButtonItem, PanelSection, PanelSectionRow, Field } from "@decky/ui";
 import { VFC, useEffect, useState } from "react";
 import { FaDownload } from "react-icons/fa6";
 import { colors } from "../styles/theme";
-import {
-  canSelfUpdate,
-  checkForPluginUpdate,
-  requestPluginUpdate,
-  type PluginUpdate,
-} from "../updater";
+import { autoCheckForUpdate, canSelfUpdate, requestPluginUpdate } from "../updater";
+import { useUpdateState } from "../hooks/useUpdateState";
 
 interface UpdatePanelProps {
   currentVersion: string | null;
 }
 
 const UpdatePanel: VFC<UpdatePanelProps> = ({ currentVersion }) => {
-  const [update, setUpdate] = useState<PluginUpdate | null>(null);
+  const { update } = useUpdateState();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!currentVersion) return;
-    let alive = true;
-    checkForPluginUpdate(currentVersion).then((u) => {
-      if (alive) setUpdate(u);
-    });
-    return () => {
-      alive = false;
-    };
+    if (currentVersion) autoCheckForUpdate(currentVersion);
   }, [currentVersion]);
 
   if (!update) return null;
