@@ -56,7 +56,7 @@ const toastLogo = (
   />
 );
 
-function brandToast(opts: { title: string; body: string }) {
+export function brandToast(opts: { title: string; body: string }) {
   toaster.toast({ ...opts, logo: toastLogo });
 }
 

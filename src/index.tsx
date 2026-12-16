@@ -11,6 +11,7 @@ import StatusPanel from "./components/StatusPanel";
 import AuthorizedHubs from "./components/AuthorizedHubs";
 import InstalledGames from "./components/InstalledGames";
 import ProgressPanel from "./components/ProgressPanel";
+import UpdatePanel from "./components/UpdatePanel";
 import CapyIcon from "./components/CapyIcon";
 import { getThemeCSS } from "./styles/theme";
 import {
@@ -18,13 +19,36 @@ import {
   unregisterUICallbacks,
   startBackgroundPolling,
   stopBackgroundPolling,
+  brandToast,
 } from "./eventPoller";
+import { call } from "@decky/api";
+import { checkForPluginUpdate } from "./updater";
 import type { OperationEvent, UploadProgress } from "./types";
 import { removeConsoleHook } from "./consoleHook";
 import contextMenuPatch, { getLibraryContextMenu, initWrapperPath } from "./patches/contextMenuPatch";
 
 // Import mascot
 import mascotUrl from "../assets/mascot.gif";
+
+// ── Update notice ──────────────────────────────────────────────────────────
+
+const NOTIFIED_KEY = "capydeploy:update-notified";
+
+/** Toasts once per new version; the panel shows the Update button. */
+async function notifyIfUpdateAvailable() {
+  try {
+    const status = await call<[], { version: string }>("get_status");
+    const update = await checkForPluginUpdate(status.version);
+    if (!update || localStorage.getItem(NOTIFIED_KEY) === update.latestVersion) return;
+    localStorage.setItem(NOTIFIED_KEY, update.latestVersion);
+    brandToast({
+      title: `CapyDeploy ${update.latestVersion} available`,
+      body: "Open CapyDeploy in the Quick Access menu to update.",
+    });
+  } catch (e) {
+    console.warn("[CapyDeploy] update notice failed:", e);
+  }
+}
 
 // ── React UI component ─────────────────────────────────────────────────────
 
@@ -94,6 +118,8 @@ const CapyDeployPanel: VFC = () => {
         </div>
       </div>
 
+      <UpdatePanel currentVersion={status?.version ?? null} />
+
       <StatusPanel
         enabled={enabled}
         onEnabledChange={setEnabled}
@@ -131,6 +157,9 @@ export default definePlugin(() => {
 
   // Cache wrapper path (async, but fast — just one backend call).
   initWrapperPath();
+
+  // Let the user know about a newer release without opening the panel.
+  setTimeout(notifyIfUpdateAvailable, 15_000);
 
   // Patch the game context menu (lazy lookup, first call resolves the component).
   const menuPatches = contextMenuPatch(getLibraryContextMenu());
