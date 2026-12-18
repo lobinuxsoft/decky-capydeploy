@@ -3,7 +3,7 @@ import { describe, expect, mock, test } from "bun:test";
 // @decky/api talks to the loader at runtime; stub it for unit tests.
 mock.module("@decky/api", () => ({ fetchNoCors: async () => new Response("{}") }));
 
-const { evaluateRelease, isNewer, parseVersion, sha256FromDigest, PLUGIN_ASSET } = await import(
+const { classifyRelease, evaluateRelease, isNewer, parseVersion, sha256FromDigest, PLUGIN_ASSET } = await import(
   "../src/updater"
 );
 
@@ -64,5 +64,23 @@ describe("evaluateRelease", () => {
     expect(sha256FromDigest(`sha256:${HASH.toUpperCase()}`)).toBe(HASH);
     expect(sha256FromDigest("sha512:abc")).toBeNull();
     expect(sha256FromDigest(undefined)).toBeNull();
+  });
+});
+
+describe("classifyRelease (manual check)", () => {
+  test("reports an installable update", () => {
+    const outcome = classifyRelease(release("v1.4.0"), "1.3.0");
+    expect(outcome.kind).toBe("available");
+  });
+
+  test("reports up to date for same or older", () => {
+    expect(classifyRelease(release("v1.3.0"), "1.3.0")).toEqual({ kind: "up-to-date" });
+    expect(classifyRelease(release("v1.2.0"), "1.3.0")).toEqual({ kind: "up-to-date" });
+    expect(classifyRelease({ ...release("v9.0.0"), prerelease: true }, "1.3.0")).toEqual({ kind: "up-to-date" });
+  });
+
+  test("reports a newer release whose zip is not uploaded yet", () => {
+    expect(classifyRelease(release("v1.4.0", []), "1.3.0")).toEqual({ kind: "not-ready", latestVersion: "1.4.0" });
+    expect(classifyRelease(release("v1.4.0", [zip(null)]), "1.3.0")).toEqual({ kind: "not-ready", latestVersion: "1.4.0" });
   });
 });

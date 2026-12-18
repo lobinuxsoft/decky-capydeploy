@@ -3,7 +3,7 @@
  * Receive games from your PC and create Steam shortcuts in gaming mode.
  */
 
-import { definePlugin, staticClasses } from "@decky/ui";
+import { definePlugin, PanelSection, staticClasses } from "@decky/ui";
 import { useState, useEffect, useRef, VFC } from "react";
 
 import { useAgent } from "./hooks/useAgent";
@@ -12,6 +12,7 @@ import AuthorizedHubs from "./components/AuthorizedHubs";
 import InstalledGames from "./components/InstalledGames";
 import ProgressPanel from "./components/ProgressPanel";
 import UpdatePanel from "./components/UpdatePanel";
+import CheckForUpdatesRow from "./components/CheckForUpdatesRow";
 import CapyIcon from "./components/CapyIcon";
 import { getThemeCSS } from "./styles/theme";
 import {
@@ -119,6 +120,11 @@ const CapyDeployPanel: VFC = () => {
       </div>
 
       <UpdatePanel currentVersion={status?.version ?? null} />
+
+      {/* Always visible, whether or not an update is available. */}
+      <PanelSection>
+        <CheckForUpdatesRow currentVersion={status?.version ?? null} />
+      </PanelSection>
 
       <StatusPanel
         enabled={enabled}

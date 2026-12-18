@@ -16,6 +16,7 @@ export const colors = {
   capyLight: "#fb923c",
   destructive: "#dc2626",
   disabled: "#94a3b8",
+  success: "#22c55e",
   foreground: "#f1f5f9",
 } as const;
 
