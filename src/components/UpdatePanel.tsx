@@ -1,7 +1,7 @@
 /**
  * UpdatePanel - shows when a newer plugin release is on GitHub and offers
- * an Update button that hands the install to Decky Loader. The
- * "Check for updates" button in the Info section fills the same state.
+ * an Update button that hands the install to Decky Loader. The always-visible
+ * "Check for updates" button below it fills the same state.
  */
 
 import { ButtonItem, PanelSection, PanelSectionRow, Field } from "@decky/ui";

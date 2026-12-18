@@ -1,5 +1,5 @@
 /**
- * CheckForUpdatesRow - "Check for updates" button with an inline result.
+ * CheckForUpdatesRow - always-visible "Check for updates" button with an inline result.
  * A newer version also shows the update panel at the top.
  */
 
