@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 import decky  # type: ignore
 
-from artwork import download_artwork, apply_from_data
+from artwork import download_artwork, apply_from_data, set_shortcut_icon_path
 from steam_utils import expand_path
 from tcp_server import TcpDataServer
 from upload import UploadSession
@@ -21,6 +21,9 @@ if TYPE_CHECKING:
     from ws_server import WebSocketServer
 
 CHUNK_SIZE = 1024 * 1024  # 1MB
+
+# Background shortcuts.vdf icon updates; held so they aren't garbage-collected.
+_icon_tasks: set[asyncio.Task] = set()
 
 
 def _validate_safe_path(file_path: str) -> None:
@@ -269,7 +272,20 @@ async def _handle_binary_artwork(
 
     try:
         # Write to filesystem (fallback for Steam restart)
-        apply_from_data(app_id, artwork_type, data, content_type)
+        dest_path = apply_from_data(app_id, artwork_type, data, content_type)
+
+        if artwork_type == "icon":
+            # No SetCustomArtworkForApp slot for icons: 4 overwrites the
+            # landscape (#271). Point shortcuts.vdf at the file instead; it may
+            # retry for a while, so don't hold the response for it.
+            task = asyncio.create_task(set_shortcut_icon_path(app_id, dest_path))
+            _icon_tasks.add(task)
+            task.add_done_callback(_icon_tasks.discard)
+            await server.send(websocket, msg_id, "artwork_image_response", {
+                "success": True,
+                "artworkType": artwork_type,
+            })
+            return
 
         # Notify frontend to apply via SteamClient API (instant, no restart)
         fmt = "png"
