@@ -156,11 +156,13 @@ async def _update_vdf_icon(vdf_path: str, app_id: int, icon_path: str) -> bool:
     return False
 
 
-def apply_from_data(app_id: int, artwork_type: str, data: bytes, content_type: str) -> None:
+def apply_from_data(app_id: int, artwork_type: str, data: bytes, content_type: str) -> str:
     """Write raw artwork bytes to the Steam grid directory.
 
     Mirrors the Go agent's artwork.ApplyFromData — same naming convention,
     same binary WS message origin.
+
+    Returns the path of the written file.
 
     Raises ValueError on invalid artwork_type or content_type.
     Raises RuntimeError if Steam directory or users are not found.
@@ -201,6 +203,7 @@ def apply_from_data(app_id: int, artwork_type: str, data: bytes, content_type: s
         f.write(data)
 
     decky.logger.info(f"Applied {artwork_type} artwork: {dest_path} ({len(data)} bytes)")
+    return dest_path
 
 
 async def download_artwork(artwork: dict) -> dict:
@@ -269,6 +272,28 @@ async def set_shortcut_icon(app_id: int, icon_b64: str, icon_format: str) -> boo
         return False
 
     # 2. Update shortcuts.vdf with retry (race condition: Steam hasn't flushed yet)
+    vdf_path = os.path.join(steam_dir, "userdata", user_id, "config", "shortcuts.vdf")
+    return await _update_vdf_icon(vdf_path, app_id, icon_path)
+
+
+async def set_shortcut_icon_path(app_id: int, icon_path: str) -> bool:
+    """Point an existing shortcut's icon at a file already in the grid directory.
+
+    The icon is never a SetCustomArtworkForApp slot: asset type 4 lands on top
+    of slot 3 and wipes the landscape capsule (#271). Steam reads it from the
+    `icon` field in shortcuts.vdf instead.
+    """
+    steam_dir = get_steam_dir()
+    if not steam_dir:
+        decky.logger.error("Steam directory not found")
+        return False
+
+    users = get_steam_users()
+    if not users:
+        decky.logger.error("No Steam users found")
+        return False
+    user_id = users[0]["id"]
+
     vdf_path = os.path.join(steam_dir, "userdata", user_id, "config", "shortcuts.vdf")
     return await _update_vdf_icon(vdf_path, app_id, icon_path)
 

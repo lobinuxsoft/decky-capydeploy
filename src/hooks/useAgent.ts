@@ -36,6 +36,7 @@ export interface ShortcutConfig {
     hero?: ArtworkAsset;
     logo?: ArtworkAsset;
     banner?: ArtworkAsset;
+    icon?: ArtworkAsset; // local icon file; applied via shortcuts.vdf, never a CEF slot
   };
 }
 

@@ -17,13 +17,14 @@ import { installConsoleHook, removeConsoleHook } from "./consoleHook";
 // Import mascot for branded toasts
 import mascotUrl from "../assets/mascot.gif";
 
-// Asset types for SetCustomArtworkForApp (values from decky-steamgriddb)
+// Asset types for SetCustomArtworkForApp. These are its only real slots: there
+// is no icon slot, and 4 lands on top of 3 and wipes the landscape (#271).
+// Icons go through the backend instead: {appid}_icon file + shortcuts.vdf.
 const ASSET_TYPE = {
   grid_p: 0, // Portrait grid / Capsule (600x900)
   hero: 1,   // Hero (1920x620)
   logo: 2,   // Logo
   grid_l: 3, // Landscape grid / Wide Capsule (920x430)
-  icon: 4,   // Icon
 };
 
 // ── UI callback registry (React registers when panel is open) ──────────────
@@ -124,13 +125,26 @@ async function handleCreateShortcut(config: ShortcutConfig) {
 
       }
 
-      // Icons: backend downloads directly from URL (no base64 round-trip)
+      // Icons: backend writes {appid}_icon and sets it in shortcuts.vdf.
+      // A URL is downloaded there directly (no base64 round-trip); a local
+      // icon sent by the Hub arrives as base64 in config.artwork.icon.
       if (config.iconUrl) {
         try {
           await call<[number, string], boolean>(
             "set_shortcut_icon_from_url",
             appId,
             config.iconUrl
+          );
+        } catch (e) {
+          console.error("Failed to set shortcut icon:", e);
+        }
+      } else if (config.artwork?.icon?.data) {
+        try {
+          await call<[number, string, string], boolean>(
+            "set_shortcut_icon",
+            appId,
+            config.artwork.icon.data,
+            config.artwork.icon.format
           );
         } catch (e) {
           console.error("Failed to set shortcut icon:", e);
@@ -167,8 +181,10 @@ async function handleUpdateArtwork(event: UpdateArtworkEvent) {
     banner: ASSET_TYPE.grid_l,
     hero: ASSET_TYPE.hero,
     logo: ASSET_TYPE.logo,
-    icon: ASSET_TYPE.icon,
   };
+
+  // The backend already applied the icon through shortcuts.vdf.
+  if (artworkType === "icon") return;
 
   const assetType = typeMap[artworkType];
   if (assetType === undefined) {
