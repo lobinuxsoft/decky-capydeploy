@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 For the full CapyDeploy project changelog, see the [main project](https://github.com/lobinuxsoft/capydeploy/blob/master/CHANGELOG.md).
 
+## [1.4.0](https://github.com/lobinuxsoft/decky-capydeploy/compare/v1.3.0...v1.4.0) (2026-12-18)
+
+
+### Features
+
+* add "Check for updates" button to the plugin panel ([6b9c613](https://github.com/lobinuxsoft/decky-capydeploy/commit/6b9c613edb88554376807081f679004418721411))
+* add "Check for updates" button to the plugin panel ([94d7a6f](https://github.com/lobinuxsoft/decky-capydeploy/commit/94d7a6f1d484178c71af0c0f5396469d4aec7bbc))
+* keep the Check for updates button always visible ([e38e945](https://github.com/lobinuxsoft/decky-capydeploy/commit/e38e9454b967eedf430dba008c7b7ba1f06b090d))
+
 ## [1.3.0](https://github.com/lobinuxsoft/decky-capydeploy/compare/v1.2.2...v1.3.0) (2026-12-16)
 
 
