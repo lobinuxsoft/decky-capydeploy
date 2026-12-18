@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 For the full CapyDeploy project changelog, see the [main project](https://github.com/lobinuxsoft/capydeploy/blob/master/CHANGELOG.md).
 
+## [1.4.1](https://github.com/lobinuxsoft/decky-capydeploy/compare/v1.4.0...v1.4.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* apply artwork-update icons through shortcuts.vdf, not CEF slot 4 ([224776d](https://github.com/lobinuxsoft/decky-capydeploy/commit/224776dc9c7b0f83ae5446e16acf9672bb823f28))
+* apply artwork-update icons through shortcuts.vdf, not CEF slot 4 ([4ca0661](https://github.com/lobinuxsoft/decky-capydeploy/commit/4ca0661cbf77c9a941904e1752467642a7169e82))
+
 ## [1.4.0](https://github.com/lobinuxsoft/decky-capydeploy/compare/v1.3.0...v1.4.0) (2026-12-18)
 
 
