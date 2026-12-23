@@ -123,9 +123,22 @@ async def _update_vdf_icon(vdf_path: str, app_id: int, icon_path: str) -> bool:
             with open(vdf_path, "rb") as f:
                 data = binary_load(f)
 
+            shortcuts = data.get("shortcuts") if isinstance(data, dict) else None
+            if not isinstance(shortcuts, dict):
+                # Unexpected layout (or Steam mid-write): never rewrite a file
+                # we don't understand; treat it as "not there yet" and retry.
+                decky.logger.warning(f"shortcuts.vdf has no shortcuts table: {vdf_path}")
+                shortcuts = {}
+
             found = False
-            for shortcut in data.get("shortcuts", {}).values():
-                vdf_appid = (shortcut.get("appid", 0) & 0xFFFFFFFF) | 0x80000000
+            for shortcut in shortcuts.values():
+                # Skip entries Steam (or another tool) wrote in an odd shape.
+                if not isinstance(shortcut, dict):
+                    continue
+                raw_appid = shortcut.get("appid", 0)
+                if isinstance(raw_appid, bool) or not isinstance(raw_appid, int):
+                    continue
+                vdf_appid = (raw_appid & 0xFFFFFFFF) | 0x80000000
                 if vdf_appid == app_id:
                     shortcut["icon"] = icon_path
                     found = True

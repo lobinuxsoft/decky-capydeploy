@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 import decky  # type: ignore
 
+from ..validation import MAX_PATH_LEN, get_bool, get_str
 from .sandbox import FS_MAX_LIST_ENTRIES, validate_new_path, validate_path
 
 if TYPE_CHECKING:
@@ -17,8 +18,8 @@ if TYPE_CHECKING:
 async def handle_fs_list(
     server: WebSocketServer, websocket, msg_id: str, payload: dict
 ) -> None:
-    raw_path = payload.get("path", "")
-    show_hidden = payload.get("showHidden", False)
+    raw_path = get_str(payload, "path", max_len=MAX_PATH_LEN)
+    show_hidden = get_bool(payload, "showHidden", False)
 
     if not raw_path:
         await server.send_error(websocket, msg_id, 400, "path is required")
@@ -80,7 +81,7 @@ async def handle_fs_list(
 async def handle_fs_mkdir(
     server: WebSocketServer, websocket, msg_id: str, payload: dict
 ) -> None:
-    raw_path = payload.get("path", "")
+    raw_path = get_str(payload, "path", max_len=MAX_PATH_LEN)
     if not raw_path:
         await server.send_error(websocket, msg_id, 400, "path is required")
         return
@@ -104,7 +105,7 @@ async def handle_fs_mkdir(
 async def handle_fs_delete(
     server: WebSocketServer, websocket, msg_id: str, payload: dict
 ) -> None:
-    raw_path = payload.get("path", "")
+    raw_path = get_str(payload, "path", max_len=MAX_PATH_LEN)
     if not raw_path:
         await server.send_error(websocket, msg_id, 400, "path is required")
         return
@@ -131,8 +132,8 @@ async def handle_fs_delete(
 async def handle_fs_rename(
     server: WebSocketServer, websocket, msg_id: str, payload: dict
 ) -> None:
-    old_path = payload.get("oldPath", "")
-    new_path = payload.get("newPath", "")
+    old_path = get_str(payload, "oldPath", max_len=MAX_PATH_LEN)
+    new_path = get_str(payload, "newPath", max_len=MAX_PATH_LEN)
     if not old_path or not new_path:
         await server.send_error(websocket, msg_id, 400, "oldPath and newPath are required")
         return

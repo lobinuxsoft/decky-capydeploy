@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 
 import decky  # type: ignore
 
+from .validation import get_int
+
 if TYPE_CHECKING:
     from ws_server import WebSocketServer
 
@@ -35,7 +37,7 @@ async def handle_delete_game(
     """Delete a game completely (like Go agent's handleDeleteGame)."""
     import shutil
 
-    app_id = payload.get("appId", 0)
+    app_id = get_int(payload, "appId", 0, min_value=0, max_value=0xFFFFFFFF)
     tracked = server.plugin.settings.getSetting("tracked_shortcuts", [])
 
     # Find game by appId

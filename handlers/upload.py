@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import binascii
 import json
 import os
 import random
@@ -17,6 +18,10 @@ from steam_utils import expand_path
 from tcp_server import TcpDataServer
 from upload import UploadSession
 
+from .validation import (
+    MAX_PATH_LEN, InvalidInput, get_bool, get_dict, get_int, get_list, get_str,
+)
+
 if TYPE_CHECKING:
     from ws_server import WebSocketServer
 
@@ -29,10 +34,15 @@ _icon_tasks: set[asyncio.Task] = set()
 def _validate_safe_path(file_path: str) -> None:
     """Validate that a relative path does not escape its base directory.
 
-    Raises ValueError on absolute paths, parent traversal (..), or empty paths.
+    Raises ValueError on absolute paths, parent traversal (..), empty paths,
+    paths that point at the base directory itself (".", "a/..") or NUL bytes.
     """
+    if not isinstance(file_path, str):
+        raise ValueError("path must be a string")
     if not file_path:
         raise ValueError("empty path")
+    if "\x00" in file_path:
+        raise ValueError("path contains a NUL byte")
 
     if os.path.isabs(file_path):
         raise ValueError(f"absolute path not allowed: {file_path}")
@@ -42,15 +52,21 @@ def _validate_safe_path(file_path: str) -> None:
     if normalized == ".." or normalized.startswith(".." + os.sep):
         raise ValueError(f"parent directory traversal not allowed: {file_path}")
 
+    # "." would make the base directory itself the target: a cancelled
+    # upload named "." would then delete every installed game.
+    if normalized == ".":
+        raise ValueError(f"path points at the base directory: {file_path}")
+
 
 async def handle_init_upload(
     server: WebSocketServer, websocket, msg_id: str, payload: dict
 ) -> None:
     """Initialize an upload session."""
-    config = payload.get("config", {})
-    game_name = config.get("gameName", "Unknown")
-    total_size = payload.get("totalSize", 0)
-    files = payload.get("files", [])
+    config = get_dict(payload, "config")
+    game_name = get_str(config, "gameName", "Unknown", max_len=MAX_PATH_LEN)
+    executable = get_str(config, "executable", max_len=MAX_PATH_LEN)
+    total_size = get_int(payload, "totalSize", 0, min_value=0)
+    files = get_list(payload, "files")
 
     try:
         _validate_safe_path(game_name)
@@ -62,7 +78,7 @@ async def handle_init_upload(
     session = UploadSession(upload_id, game_name, total_size, files)
     expanded = expand_path(server.plugin.install_path)
     session.install_path = os.path.join(expanded, game_name)
-    session.executable = config.get("executable", "")
+    session.executable = executable
     server.uploads[upload_id] = session
 
     os.makedirs(session.install_path, exist_ok=True)
@@ -186,13 +202,15 @@ async def handle_upload_chunk(
     server: WebSocketServer, websocket, msg_id: str, payload: dict
 ) -> None:
     """Handle a chunk upload (JSON path)."""
-    upload_id = payload.get("uploadId", "")
-    file_path = payload.get("filePath", "")
-    offset = payload.get("offset", 0)
-    data = payload.get("data", b"")
+    upload_id = get_str(payload, "uploadId", max_len=128)
+    file_path = get_str(payload, "filePath", max_len=MAX_PATH_LEN)
+    offset = get_int(payload, "offset", 0, min_value=0)
+    encoded = get_str(payload, "data", max_len=64 * 1024 * 1024)
 
-    if isinstance(data, str):
-        data = base64.b64decode(data)
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError):
+        raise InvalidInput("data must be valid base64")
 
     await _write_chunk(server, websocket, msg_id, upload_id, file_path, offset, data)
 
@@ -219,18 +237,37 @@ async def handle_binary(server: WebSocketServer, websocket, data: bytes) -> None
         decky.logger.error(f"Invalid binary header: {e}")
         return
 
-    binary_data = data[4 + header_len:]
-    msg_type = header.get("type", "")
+    if not isinstance(header, dict):
+        decky.logger.error("Invalid binary header: not an object")
+        return
+    msg_id = header.get("id", "")
+    if not isinstance(msg_id, str):
+        decky.logger.error("Invalid binary header: id must be a string")
+        return
+
+    try:
+        await _route_binary(server, websocket, msg_id, header, data[4 + header_len:])
+    except InvalidInput as e:
+        decky.logger.warning(f"Rejected binary message id={msg_id}: {e}")
+        await server.send_error(websocket, msg_id, 400, str(e))
+    except Exception as e:
+        decky.logger.error(f"Error handling binary message id={msg_id}: {e}")
+        await server.send_error(websocket, msg_id, 500, f"internal error: {e}")
+
+
+async def _route_binary(
+    server: WebSocketServer, websocket, msg_id: str, header: dict, binary_data: bytes
+) -> None:
+    msg_type = get_str(header, "type", max_len=64)
 
     if msg_type == "artwork_image":
         await _handle_binary_artwork(server, websocket, header, binary_data)
         return
 
     # Default: upload chunk flow
-    msg_id = header.get("id", "")
-    upload_id = header.get("uploadId", "")
-    file_path = header.get("filePath", "")
-    offset = header.get("offset", 0)
+    upload_id = get_str(header, "uploadId", max_len=128)
+    file_path = get_str(header, "filePath", max_len=MAX_PATH_LEN)
+    offset = get_int(header, "offset", 0, min_value=0)
 
     decky.logger.info(f"Binary chunk: {upload_id}/{file_path} offset={offset} size={len(binary_data)}")
     await _write_chunk(server, websocket, msg_id, upload_id, file_path, offset, binary_data)
@@ -245,10 +282,10 @@ async def _handle_binary_artwork(
     base64 so handle_complete_upload can include it in create_shortcut.
     When appId>0: write directly to Steam grid directory.
     """
-    msg_id = header.get("id", "")
-    app_id = header.get("appId", 0)
-    artwork_type = header.get("artworkType", "")
-    content_type = header.get("contentType", "")
+    msg_id = get_str(header, "id", max_len=256)
+    app_id = get_int(header, "appId", 0, min_value=0, max_value=0xFFFFFFFF)
+    artwork_type = get_str(header, "artworkType", max_len=32)
+    content_type = get_str(header, "contentType", max_len=128)
 
     decky.logger.info(
         f"Artwork image: appId={app_id} type={artwork_type} "
@@ -317,9 +354,13 @@ async def handle_complete_upload(
     server: WebSocketServer, websocket, msg_id: str, payload: dict
 ) -> None:
     """Complete an upload and create shortcut."""
-    upload_id = payload.get("uploadId", "")
-    create_shortcut = payload.get("createShortcut", False)
-    shortcut_config = payload.get("shortcut", {})
+    upload_id = get_str(payload, "uploadId", max_len=128)
+    create_shortcut = get_bool(payload, "createShortcut", False)
+    shortcut_config = get_dict(payload, "shortcut")
+    shortcut_name = get_str(shortcut_config, "name", max_len=MAX_PATH_LEN)
+    raw_artwork = get_dict(shortcut_config, "artwork")
+    for art_key in ("grid", "hero", "logo", "banner", "icon"):
+        get_str(raw_artwork, art_key, max_len=MAX_PATH_LEN)
 
     session = server.uploads.get(upload_id)
     if not session:
@@ -351,10 +392,9 @@ async def handle_complete_upload(
             os.chmod(exe_path, 0o755)
 
         quoted_start_dir = f'"{session.install_path}"'
-        shortcut_name = shortcut_config.get("name", session.game_name)
+        shortcut_name = shortcut_name or session.game_name
 
         artwork_b64 = {}
-        raw_artwork = shortcut_config.get("artwork", {})
         if raw_artwork:
             artwork_b64 = await download_artwork(raw_artwork)
 
@@ -407,7 +447,7 @@ async def handle_cancel_upload(
     """Cancel an active upload."""
     import shutil
 
-    upload_id = payload.get("uploadId", "")
+    upload_id = get_str(payload, "uploadId", max_len=128)
     session = server.uploads.get(upload_id)
 
     if session:

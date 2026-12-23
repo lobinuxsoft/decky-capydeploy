@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 import decky  # type: ignore
 
+from ..validation import MAX_PATH_LEN, get_str
 from .sandbox import validate_path
 
 if TYPE_CHECKING:
@@ -31,7 +32,7 @@ DRAIN_THRESHOLD = 4 * 1024 * 1024  # Drain every ~4MB for throughput.
 async def handle_fs_download(
     server: WebSocketServer, websocket, msg_id: str, payload: dict
 ) -> None:
-    raw_path = payload.get("path", "")
+    raw_path = get_str(payload, "path", max_len=MAX_PATH_LEN)
     if not raw_path:
         await server.send_error(websocket, msg_id, 400, "path is required")
         return
@@ -65,8 +66,8 @@ async def handle_fs_download(
 async def handle_fs_upload(
     server: WebSocketServer, websocket, msg_id: str, payload: dict
 ) -> None:
-    dest_dir = payload.get("path", "")
-    name = payload.get("name", "")
+    dest_dir = get_str(payload, "path", max_len=MAX_PATH_LEN)
+    name = get_str(payload, "name", max_len=MAX_PATH_LEN)
 
     if not dest_dir or not name:
         await server.send_error(websocket, msg_id, 400, "path and name are required")
@@ -91,6 +92,19 @@ async def handle_fs_upload(
     except Exception as e:
         decky.logger.error(f"fs_upload failed: {e}")
         await server.send_error(websocket, msg_id, 500, str(e))
+
+
+def _safe_join(base: Path, rel_path: str) -> Path:
+    """Join a Hub-supplied relative path to base, refusing anything that
+    would land outside it (absolute paths, "..", NUL bytes)."""
+    if not rel_path or "\x00" in rel_path:
+        raise ValueError("invalid file name")
+    if os.path.isabs(rel_path):
+        raise ValueError(f"absolute path not allowed: {rel_path}")
+    normalized = os.path.normpath(rel_path)
+    if normalized in (".", "..") or normalized.startswith(".." + os.sep):
+        raise ValueError(f"path escapes the target folder: {rel_path}")
+    return base / normalized
 
 
 # ---------------------------------------------------------------------------
@@ -128,9 +142,8 @@ async def _handle_download_client(
         token_bytes = await asyncio.wait_for(
             reader.readexactly(32), timeout=TCP_AUTH_TIMEOUT,
         )
-        received_token = token_bytes.decode("ascii")
-
-        if not secrets.compare_digest(received_token, expected_token):
+        # Compare bytes: a non-ASCII token is just a wrong token.
+        if not secrets.compare_digest(token_bytes, expected_token.encode("ascii")):
             writer.write(bytes([0x00]))
             await writer.drain()
             decky.logger.warning("TCP download: invalid token")
@@ -213,9 +226,8 @@ async def _handle_upload_client(
         token_bytes = await asyncio.wait_for(
             reader.readexactly(32), timeout=TCP_AUTH_TIMEOUT,
         )
-        received_token = token_bytes.decode("ascii")
-
-        if not secrets.compare_digest(received_token, expected_token):
+        # Compare bytes: a non-ASCII token is just a wrong token.
+        if not secrets.compare_digest(token_bytes, expected_token.encode("ascii")):
             writer.write(bytes([0x00]))
             await writer.drain()
             decky.logger.warning("TCP upload: invalid token")
@@ -239,7 +251,8 @@ async def _handle_upload_client(
             size_bytes = await reader.readexactly(8)
             file_size = struct.unpack(">Q", size_bytes)[0]
 
-            file_path = dest_dir / rel_path
+            # The name comes from the Hub: it must stay inside dest_dir.
+            file_path = _safe_join(dest_dir, rel_path)
             file_path.parent.mkdir(parents=True, exist_ok=True)
 
             hasher = hashlib.md5()

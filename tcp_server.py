@@ -44,6 +44,9 @@ def _validate_path(path: str) -> None:
     if not path:
         raise ValueError("empty path")
 
+    if "\x00" in path:
+        raise ValueError("path contains a NUL byte")
+
     if os.path.isabs(path):
         raise ValueError(f"absolute path not allowed: {path}")
 
@@ -148,9 +151,8 @@ class TcpDataServer:
         except asyncio.TimeoutError:
             raise TimeoutError("TCP data channel: auth timeout")
 
-        received_token = token_data.decode("ascii")
-
-        if not secrets.compare_digest(received_token, self._token):
+        # Compare bytes: a non-ASCII token is just a wrong token.
+        if not secrets.compare_digest(token_data, self._token.encode("ascii")):
             decky.logger.warning("TCP data channel: invalid token")
             writer.write(bytes([AUTH_REJECTED]))
             await writer.drain()
