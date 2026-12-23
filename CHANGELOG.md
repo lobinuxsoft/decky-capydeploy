@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 For the full CapyDeploy project changelog, see the [main project](https://github.com/lobinuxsoft/capydeploy/blob/master/CHANGELOG.md).
 
+## [1.4.2](https://github.com/lobinuxsoft/decky-capydeploy/compare/v1.4.1...v1.4.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** update vendored zeroconf and patch build tooling ([0bf322d](https://github.com/lobinuxsoft/decky-capydeploy/commit/0bf322d7a86e5a5cdd40b62ed1a36911f9e4f800)), refs [#38](https://github.com/lobinuxsoft/decky-capydeploy/issues/38)
+* validate Hub input and add dependency audit to CI ([cfb49fb](https://github.com/lobinuxsoft/decky-capydeploy/commit/cfb49fbd6e01c85642da7ad5cfd7bf62087a0bd4))
+* validate Hub messages and Steam data before use ([ffe8acf](https://github.com/lobinuxsoft/decky-capydeploy/commit/ffe8acf3313849eac2f57a3bcdf60e533bcb796e)), refs [#38](https://github.com/lobinuxsoft/decky-capydeploy/issues/38)
+
 ## [1.4.1](https://github.com/lobinuxsoft/decky-capydeploy/compare/v1.4.0...v1.4.1) (2026-12-18)
 
 
