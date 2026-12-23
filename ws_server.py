@@ -9,6 +9,7 @@ from typing import Optional, TYPE_CHECKING
 import decky  # type: ignore
 
 from handlers import auth, info, upload, game, telemetry, console_log, filesystem
+from handlers.validation import InvalidInput
 
 if TYPE_CHECKING:
     from main import Plugin
@@ -33,6 +34,29 @@ HANDLERS = {
     "fs_download": filesystem.handle_fs_download,
     "fs_upload": filesystem.handle_fs_upload,
 }
+
+
+def _parse_envelope(msg) -> tuple[str, str, dict | None] | None:
+    """Check the shape of a Hub message.
+
+    Returns (type, id, payload), with payload None when it is not an object,
+    or None when the message can't be answered (not an object, or a missing
+    or non-string type or id).
+    """
+    if not isinstance(msg, dict):
+        return None
+    msg_type = msg.get("type")
+    msg_id = msg.get("id", "")
+    if not isinstance(msg_type, str) or not isinstance(msg_id, str):
+        return None
+    if len(msg_type) > 64 or len(msg_id) > 256:
+        return None
+    payload = msg.get("payload")
+    if payload is None:
+        payload = {}
+    elif not isinstance(payload, dict):
+        payload = None
+    return msg_type, msg_id, payload
 
 
 class WebSocketServer:
@@ -118,19 +142,37 @@ class WebSocketServer:
 
         try:
             async for message in websocket:
-                try:
-                    if isinstance(message, bytes):
-                        await upload.handle_binary(self, websocket, message)
+                if isinstance(message, bytes):
+                    if not authorized:
+                        decky.logger.warning("Dropped binary message before authorization")
                         continue
+                    try:
+                        await upload.handle_binary(self, websocket, message)
+                    except Exception as e:
+                        decky.logger.error(f"Error handling binary message: {e}")
+                    continue
 
+                try:
                     msg = json.loads(message)
-                    msg_type = msg.get("type")
-                    msg_id = msg.get("id", "")
-                    payload = msg.get("payload", {})
+                except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
+                    decky.logger.error("Failed to parse JSON message")
+                    continue
 
+                # Without a usable id there is nothing to answer to: log and
+                # drop. Everything after this point answers with an error.
+                envelope = _parse_envelope(msg)
+                if envelope is None:
+                    decky.logger.error("Dropped malformed message envelope")
+                    continue
+                msg_type, msg_id, payload = envelope
+
+                try:
                     decky.logger.info(f"WS RECV [{msg_type}] id={msg_id}")
 
-                    if msg_type == "hub_connected":
+                    if payload is None:
+                        await self.send_error(websocket, msg_id, 400, "payload must be an object")
+                    elif msg_type == "hub_connected":
+                        hub_id, authorized = None, False
                         hub_id, authorized = await auth.handle_hub_connected(
                             self, websocket, msg_id, payload
                         )
@@ -149,10 +191,12 @@ class WebSocketServer:
                         else:
                             decky.logger.warning(f"Unknown message type: {msg_type}")
 
-                except json.JSONDecodeError:
-                    decky.logger.error("Failed to parse JSON message")
+                except InvalidInput as e:
+                    decky.logger.warning(f"Rejected [{msg_type}] id={msg_id}: {e}")
+                    await self.send_error(websocket, msg_id, 400, str(e))
                 except Exception as e:
-                    decky.logger.error(f"Error handling message: {e}")
+                    decky.logger.error(f"Error handling [{msg_type}] id={msg_id}: {e}")
+                    await self.send_error(websocket, msg_id, 500, f"internal error: {e}")
 
         except Exception as e:
             decky.logger.error(f"Connection error: {e}")

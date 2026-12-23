@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -15,12 +18,20 @@ jobs:
     name: Frontend
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
+
+      # Known findings that stay are listed, with the reason, in SECURITY.md.
+      - name: Dependency audit
+        run: >-
+          bun audit
+          --ignore=GHSA-3g3m-2fjr-6pw4
+          --ignore=GHSA-g3hv-75wg-m249
+          --ignore=GHSA-c859-jr93-m5j4
 
       - name: TypeScript check
         run: bunx tsc --noEmit --skipLibCheck
@@ -43,9 +54,9 @@ jobs:
     name: Python
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.11"
 
@@ -54,6 +65,7 @@ jobs:
           for pyfile in main.py steam_utils.py mdns_service.py pairing.py upload.py artwork.py ws_server.py telemetry.py console_log.py game_log.py tcp_server.py; do
             python3 -m py_compile "$pyfile"
           done
+          python3 -m compileall -q handlers
           echo "All Python files OK"
 
       - name: Verify py_modules
@@ -63,3 +75,9 @@ jobs:
             exit 1
           fi
           echo "py_modules OK"
+
+      # Audits the exact versions vendored in py_modules/, which is what ships.
+      - name: Dependency audit
+        run: |
+          python3 -m pip install --quiet "pip-audit==2.10.1"
+          pip-audit --path py_modules

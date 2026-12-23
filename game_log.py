@@ -97,7 +97,8 @@ class GameLogTailer:
 
     async def _tail_file(self, filepath: str) -> None:
         """Tail a file, reading new lines as they appear."""
-        with open(filepath, "r") as f:
+        # Game output is not always UTF-8; a stray byte must not end the tail.
+        with open(filepath, "r", encoding="utf-8", errors="replace") as f:
             while True:
                 line = f.readline()
                 if line:

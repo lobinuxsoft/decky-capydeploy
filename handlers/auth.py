@@ -8,6 +8,8 @@ import decky  # type: ignore
 
 from pairing import PAIRING_CODE_EXPIRY
 
+from .validation import get_int, get_str
+
 if TYPE_CHECKING:
     from ws_server import WebSocketServer
 
@@ -46,12 +48,12 @@ async def handle_hub_connected(
     server: WebSocketServer, websocket, msg_id: str, payload: dict
 ) -> tuple[str | None, bool]:
     """Handle hub_connected handshake. Returns (hub_id, authorized)."""
-    hub_id = payload.get("hubId", "")
-    hub_name = payload.get("name", "Unknown Hub")
-    hub_version = payload.get("version", "")
-    hub_platform = payload.get("platform", "")
-    token = payload.get("token", "")
-    hub_proto = payload.get("protocolVersion", 0)
+    hub_id = get_str(payload, "hubId", max_len=256)
+    hub_name = get_str(payload, "name", "Unknown Hub", max_len=256)
+    hub_version = get_str(payload, "version", max_len=64)
+    hub_platform = get_str(payload, "platform", max_len=64)
+    token = get_str(payload, "token", max_len=256)
+    hub_proto = get_int(payload, "protocolVersion", 0, min_value=0, max_value=0xFFFFFFFF)
 
     decky.logger.info(
         f"Hub connected: {hub_name} v{hub_version} ({hub_platform}, proto: v{hub_proto})"
@@ -123,7 +125,10 @@ async def handle_pair_confirm(
     server: WebSocketServer, websocket, msg_id: str, payload: dict, hub_id: str
 ) -> bool:
     """Handle pairing confirmation. Returns True if authorized."""
-    code = payload.get("code", "")
+    code = get_str(payload, "code", max_len=32)
+    if not hub_id:
+        await server.send(websocket, msg_id, "pair_failed", {"reason": "hub_connected required first"})
+        return False
     token = server.plugin.pairing.validate_code(hub_id, code)
 
     if token:

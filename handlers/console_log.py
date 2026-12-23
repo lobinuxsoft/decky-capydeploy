@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING
 
 import decky  # type: ignore
 
+from .validation import get_bool, get_int
+
 if TYPE_CHECKING:
     from ws_server import WebSocketServer
 
@@ -18,7 +20,7 @@ async def handle_set_console_log_filter(
     server: WebSocketServer, websocket, msg_id: str, payload: dict
 ) -> None:
     """Handle set_console_log_filter: update log level bitmask."""
-    mask = payload.get("levelMask", 15)
+    mask = get_int(payload, "levelMask", 15, min_value=0, max_value=0xFFFFFFFF)
     if server.plugin.console_log:
         server.plugin.console_log.set_level_mask(mask)
     decky.logger.info(f"Console log filter updated: mask=0x{mask:02x}")
@@ -29,7 +31,7 @@ async def handle_set_console_log_enabled(
     server: WebSocketServer, websocket, msg_id: str, payload: dict
 ) -> None:
     """Handle set_console_log_enabled: toggle console log streaming remotely."""
-    enabled = payload.get("enabled", False)
+    enabled = get_bool(payload, "enabled", False)
     await server.plugin.set_console_log_enabled(enabled)
     decky.logger.info(f"Console log enabled (remote): {enabled}")
     await server.send(websocket, msg_id, "set_console_log_enabled", {"enabled": enabled})
