@@ -120,7 +120,7 @@ class WebSocketServer:
                     break
                 try:
                     await websocket.send(msg_data)
-                    decky.logger.info(f"WS SENT: {msg_data[:100]}...")
+                    decky.logger.debug(f"WS SENT: {msg_data[:100]}...")
                 except Exception as e:
                     decky.logger.error(f"Write error: {e}")
                     break
@@ -190,6 +190,12 @@ class WebSocketServer:
                             await handler(self, websocket, msg_id, payload)
                         else:
                             decky.logger.warning(f"Unknown message type: {msg_type}")
+                            # Answer requests so the Hub doesn't wait for its timeout.
+                            if msg_id:
+                                await self.send_error(
+                                    websocket, msg_id, 501,
+                                    f"unsupported message type: {msg_type}",
+                                )
 
                 except InvalidInput as e:
                     decky.logger.warning(f"Rejected [{msg_type}] id={msg_id}: {e}")
@@ -240,7 +246,7 @@ class WebSocketServer:
         if payload is not None:
             msg["payload"] = payload
         json_str = json.dumps(msg)
-        decky.logger.info(f"WS QUEUE [{msg_type}] id={msg_id}")
+        decky.logger.debug(f"WS QUEUE [{msg_type}] id={msg_id}")
         if self._send_queue:
             await self._send_queue.put(json_str)
         else:
@@ -251,7 +257,7 @@ class WebSocketServer:
         msg = {"id": "", "type": msg_type, "payload": payload}
         if self._send_queue:
             await self._send_queue.put(json.dumps(msg))
-            decky.logger.info(f"WS EVENT [{msg_type}]")
+            decky.logger.debug(f"WS EVENT [{msg_type}]")
         else:
             decky.logger.warning(f"Cannot send event {msg_type}: no active connection")
 

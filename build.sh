@@ -71,13 +71,14 @@ mkdir -p "$BUILD_DIR"
 echo "Installing Python dependencies..."
 rm -rf py_modules
 mkdir -p py_modules
-python3 -m pip install --target py_modules -r requirements.txt --no-cache-dir
+# Target Decky's Python (3.11, Linux x86_64) like build.bat, not the host Python.
+python3 -m pip install --target py_modules -r requirements.txt --platform manylinux_2_17_x86_64 --python-version 311 --only-binary=:all: --no-cache-dir
 
 # Copy files to build directory
 echo "Copying files..."
 cp plugin.json "$BUILD_DIR/"
 cp package.json "$BUILD_DIR/"
-for pyfile in main.py steam_utils.py mdns_service.py pairing.py upload.py artwork.py ws_server.py telemetry.py console_log.py game_log.py tcp_server.py; do
+for pyfile in *.py; do
     cp "$pyfile" "$BUILD_DIR/"
 done
 

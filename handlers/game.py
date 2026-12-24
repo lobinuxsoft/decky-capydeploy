@@ -34,7 +34,7 @@ async def handle_list_shortcuts(
 async def handle_delete_game(
     server: WebSocketServer, websocket, msg_id: str, payload: dict
 ) -> None:
-    """Delete a game completely (like Go agent's handleDeleteGame)."""
+    """Delete a game completely (same as the desktop agent's delete flow)."""
     import shutil
 
     app_id = get_int(payload, "appId", 0, min_value=0, max_value=0xFFFFFFFF)

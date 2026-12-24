@@ -73,8 +73,19 @@ if errorlevel 1 (
 echo Copying files...
 copy /y plugin.json "%BUILD_DIR%\" >nul
 copy /y package.json "%BUILD_DIR%\" >nul
-for %%f in (main.py steam_utils.py mdns_service.py pairing.py upload.py artwork.py ws_server.py) do (
+for %%f in (*.py) do (
     copy /y "%%f" "%BUILD_DIR%\" >nul
+)
+
+:: Copy handler modules
+if exist "handlers" (
+    xcopy /s /e /i /q handlers "%BUILD_DIR%\handlers" >nul
+)
+
+:: Copy wrapper scripts. Note: a ZIP made on Windows carries no exec bit,
+:: so build.sh (which runs chmod +x) remains the reference build.
+if exist "bin" (
+    xcopy /s /e /i /q bin "%BUILD_DIR%\bin" >nul
 )
 copy /y requirements.txt "%BUILD_DIR%\" >nul
 xcopy /s /e /i /q py_modules "%BUILD_DIR%\py_modules" >nul
@@ -92,9 +103,11 @@ if exist "assets" (
     xcopy /s /e /i /q assets "%BUILD_DIR%\assets" >nul
 )
 
-:: Copy LICENSE from root
-if exist "..\..\LICENSE" (
-    copy /y "..\..\LICENSE" "%BUILD_DIR%\" >nul
+:: Copy LICENSE (local first, then monorepo root) — same as build.sh
+if exist "LICENSE" (
+    copy /y "LICENSE" "%BUILD_DIR%\" >nul
+) else if exist "..\..\..\LICENSE" (
+    copy /y "..\..\..\LICENSE" "%BUILD_DIR%\" >nul
 )
 
 :: Create ZIP using PowerShell (available on all modern Windows)

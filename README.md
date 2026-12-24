@@ -32,7 +32,7 @@ A [Decky Loader](https://decky.xyz/) plugin that acts as a CapyDeploy Agent insi
 
 ### How It Compares
 
-| Feature | Desktop Agent (Wails) | Decky Plugin |
+| Feature | Desktop Agent (Tauri) | Decky Plugin |
 |---------|----------------------|--------------|
 | Shortcuts | `shortcuts.vdf` (restart Steam) | `SteamClient.Apps.AddShortcut()` (instant) |
 | Artwork | File copy to `grid/` | `SteamClient.Apps.SetCustomArtworkForApp()` |

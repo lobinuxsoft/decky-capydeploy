@@ -16,7 +16,8 @@ MAX_BUFFER_SIZE = 200
 MAX_BATCH_SIZE = 50
 FLUSH_INTERVAL = 0.5  # 500ms
 
-# Log level bitmask constants (must match pkg/protocol/messages.go).
+# Log level bitmask constants (must match crates/protocol/src/constants.rs
+# in the capydeploy repo).
 LOG_LEVEL_LOG = 1
 LOG_LEVEL_WARN = 2
 LOG_LEVEL_ERROR = 4
@@ -43,7 +44,6 @@ class ConsoleLogCollector:
         self._send_fn: Optional[Callable[[dict], Awaitable[None]]] = None
         self._buffer: list[dict] = []
         self._dropped: int = 0
-        self._lock = asyncio.Lock()
         self._level_mask: int = LOG_LEVEL_DEFAULT
 
     @property

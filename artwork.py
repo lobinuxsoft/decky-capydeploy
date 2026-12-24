@@ -172,7 +172,7 @@ async def _update_vdf_icon(vdf_path: str, app_id: int, icon_path: str) -> bool:
 def apply_from_data(app_id: int, artwork_type: str, data: bytes, content_type: str) -> str:
     """Write raw artwork bytes to the Steam grid directory.
 
-    Mirrors the Go agent's artwork.ApplyFromData — same naming convention,
+    Mirrors the desktop agent's artwork handling — same naming convention,
     same binary WS message origin.
 
     Returns the path of the written file.

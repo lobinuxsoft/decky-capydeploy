@@ -66,7 +66,7 @@ async def handle_init_upload(
     game_name = get_str(config, "gameName", "Unknown", max_len=MAX_PATH_LEN)
     executable = get_str(config, "executable", max_len=MAX_PATH_LEN)
     total_size = get_int(payload, "totalSize", 0, min_value=0)
-    files = get_list(payload, "files")
+    get_list(payload, "files")  # validated; per-file entries aren't needed here
 
     try:
         _validate_safe_path(game_name)
@@ -75,7 +75,7 @@ async def handle_init_upload(
         return
 
     upload_id = f"upload-{int(time.time())}-{random.randint(1000, 9999)}"
-    session = UploadSession(upload_id, game_name, total_size, files)
+    session = UploadSession(upload_id, game_name, total_size)
     expanded = expand_path(server.plugin.install_path)
     session.install_path = os.path.join(expanded, game_name)
     session.executable = executable
@@ -153,7 +153,14 @@ async def handle_init_upload(
                     f"TCP data channel failed for {upload_id}: {e}"
                 )
 
-        asyncio.create_task(_tcp_receive())
+        task = asyncio.create_task(_tcp_receive())
+        session.tcp_task = task
+
+        def _forget_task(t: asyncio.Task) -> None:
+            if session.tcp_task is t:
+                session.tcp_task = None
+
+        task.add_done_callback(_forget_task)
 
 
 async def _write_chunk(
@@ -456,6 +463,7 @@ async def handle_cancel_upload(
         if session.tcp_server:
             await session.tcp_server.stop()
             session.tcp_server = None
+        session.cancel_tcp_task()
 
         session.status = "cancelled"
         if session.install_path and os.path.exists(session.install_path):
@@ -491,6 +499,7 @@ async def cleanup_orphaned_uploads(server: WebSocketServer) -> None:
         session = server.uploads.get(upload_id)
         if session:
             decky.logger.warning(f"Cleaning orphaned upload: {session.game_name}")
+            session.cancel_tcp_task()
             # Remove partially uploaded files
             if session.install_path and os.path.exists(session.install_path):
                 try:

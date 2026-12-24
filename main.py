@@ -6,7 +6,9 @@ Thin entry point: all logic lives in dedicated modules.
 import json
 import os
 import sys
+import threading
 import time
+from collections import deque
 from typing import Optional
 
 # Decky's sandbox doesn't add the plugin dir to sys.path — needed for local modules
@@ -21,17 +23,10 @@ if os.path.isdir(PY_MODULES_DIR) and PY_MODULES_DIR not in sys.path:
 import decky  # type: ignore
 from settings import SettingsManager  # type: ignore
 
-from steam_utils import (
-    detect_platform,
-    get_user_home,
-    expand_path,
-    get_steam_dir,
-    get_steam_users,
-)
+from steam_utils import detect_platform, expand_path
 from mdns_service import MDNSService
 from pairing import PairingManager
-from upload import UploadSession
-from artwork import download_artwork, set_shortcut_icon, set_shortcut_icon_from_url
+from artwork import set_shortcut_icon, set_shortcut_icon_from_url
 from ws_server import WebSocketServer
 from handlers import telemetry as tel_handler, console_log as cl_handler
 
@@ -100,8 +95,12 @@ class Plugin:
         self.console_log = ConsoleLogCollector() if ConsoleLogCollector else None
         self.game_log_tailer = GameLogTailer() if GameLogTailer else None
         self._active_game_logs = set()
+        # Frontend event mailbox, kept in memory (never written to disk).
+        self._event_lock = threading.Lock()
+        self._event_queues = {}   # event name -> deque of {"timestamp", "data"}
+        self._latest_events = {}  # event name -> latest {"timestamp", "data"}
 
-        # Clean stale event queues from previous sessions
+        # Clean stale event queues left in settings by older versions
         for key in list(self.settings.settings.keys()):
             if key.startswith("_queue_") or key.startswith("_event_"):
                 del self.settings.settings[key]
@@ -162,22 +161,23 @@ class Plugin:
     def _emit_event(self, event: str, data: dict) -> None:
         """Push an event to the frontend. Safe to call from any thread.
 
-        The settings layer is synchronous, so this works from background
+        Events live in memory behind a lock, so this works from background
         threads (e.g. the mDNS watcher) without touching the asyncio loop.
         """
-        decky.logger.info(f"Frontend event: {event} - {data}")
-        if event in self.QUEUED_EVENTS:
-            queue = self.settings.getSetting(f"_queue_{event}", []) or []
-            queue.append({"timestamp": time.time(), "data": data})
-            # Limit queue size to prevent unbounded growth
-            if len(queue) > self.MAX_QUEUE_SIZE:
-                queue = queue[-self.MAX_QUEUE_SIZE:]
-            self.settings.setSetting(f"_queue_{event}", queue)
-        else:
-            self.settings.setSetting(f"_event_{event}", {
-                "timestamp": time.time(),
-                "data": data,
-            })
+        # Payloads can carry multi-MB base64 artwork: log a summary only.
+        summary = sorted(data.keys()) if isinstance(data, dict) else type(data).__name__
+        decky.logger.info(f"Frontend event: {event} - keys={summary}")
+        entry = {"timestamp": time.time(), "data": data}
+        with self._event_lock:
+            if event in self.QUEUED_EVENTS:
+                queue = self._event_queues.get(event)
+                if queue is None:
+                    # maxlen drops the oldest entries to prevent unbounded growth
+                    queue = deque(maxlen=self.MAX_QUEUE_SIZE)
+                    self._event_queues[event] = queue
+                queue.append(entry)
+            else:
+                self._latest_events[event] = entry
 
     async def notify_frontend(self, event: str, data: dict):
         """Async wrapper for _emit_event, used by asyncio handlers."""
@@ -198,14 +198,6 @@ class Plugin:
         self._emit_event("mdns_waiting", {})
 
     # ── Frontend API methods ─────────────────────────────────────────────────
-
-    async def get_setting(self, key: str, default):
-        """Get a setting value."""
-        return self.settings.getSetting(key, default)
-
-    async def set_setting(self, key: str, value):
-        """Set a setting value."""
-        self.settings.setSetting(key, value)
 
     async def set_enabled(self, enabled=False):
         """Enable or disable the server."""
@@ -253,17 +245,11 @@ class Plugin:
 
     async def get_event(self, event_name: str) -> Optional[dict]:
         """Get and clear a frontend event. Pops from queue for critical events."""
-        queue_key = f"_queue_{event_name}"
-        queue = self.settings.getSetting(queue_key, [])
-        if queue:
-            event = queue.pop(0)
-            self.settings.setSetting(queue_key, queue)
-            return event
-        key = f"_event_{event_name}"
-        event = self.settings.getSetting(key, None)
-        if event:
-            self.settings.setSetting(key, None)
-        return event
+        with self._event_lock:
+            queue = self._event_queues.get(event_name)
+            if queue:
+                return queue.popleft()
+            return self._latest_events.pop(event_name, None)
 
     async def set_agent_name(self, name: str):
         """Set the agent name."""
@@ -295,13 +281,6 @@ class Plugin:
         if self.telemetry and self.telemetry.running:
             self.telemetry.update_interval(seconds)
         await tel_handler.send_telemetry_status(self.ws_server)
-
-    async def get_telemetry_settings(self):
-        """Get current telemetry settings."""
-        return {
-            "enabled": self.settings.getSetting("telemetry_enabled", False),
-            "interval": self.settings.getSetting("telemetry_interval", 2),
-        }
 
     async def set_console_log_enabled(self, enabled=False):
         """Enable or disable console log streaming."""
@@ -347,14 +326,6 @@ class Plugin:
         else:
             cl_handler.stop_game_log(self.ws_server)
             self._active_game_logs.discard(app_id)
-
-    async def log_info(self, message: str):
-        """Log an info message."""
-        decky.logger.info(f"[CapyDeploy] {message}")
-
-    async def log_error(self, message: str):
-        """Log an error message."""
-        decky.logger.error(f"[CapyDeploy] {message}")
 
     async def register_shortcut(self, game_name: str, app_id: int):
         """Register a shortcut's appId after frontend creates it via SteamClient."""
@@ -422,6 +393,7 @@ class Plugin:
             # Stop TCP data channel if running.
             if session.tcp_server:
                 await session.tcp_server.stop()
+            session.cancel_tcp_task()
             # Cleanup partial files.
             if session.install_path and os.path.exists(session.install_path):
                 try:
