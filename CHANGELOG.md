@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 For the full CapyDeploy project changelog, see the [main project](https://github.com/lobinuxsoft/capydeploy/blob/master/CHANGELOG.md).
 
+## [1.4.3](https://github.com/lobinuxsoft/decky-capydeploy/compare/v1.4.2...v1.4.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* stop logging artwork payloads, keep events in memory, fix build.bat ([b1df150](https://github.com/lobinuxsoft/decky-capydeploy/commit/b1df1500fdf13d1553443b05791df42d6dc579f8))
+* stop logging artwork payloads, keep events in memory, fix build.bat ([b21ade8](https://github.com/lobinuxsoft/decky-capydeploy/commit/b21ade8b7ffaef9b23c57952c8854d9e02237a97))
+
 ## [1.4.2](https://github.com/lobinuxsoft/decky-capydeploy/compare/v1.4.1...v1.4.2) (2026-12-23)
 
 
