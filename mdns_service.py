@@ -196,7 +196,15 @@ class MDNSService:
         )
 
         zeroconf = Zeroconf()
-        zeroconf.register_service(service_info)
+        try:
+            zeroconf.register_service(service_info)
+        except BaseException:
+            # Don't leak the sockets/thread of a Zeroconf we won't keep.
+            try:
+                zeroconf.close()
+            except Exception as e:
+                decky.logger.error(f"Failed to close mDNS after register error: {e}")
+            raise
 
         self._zeroconf = zeroconf
         self._service_info = service_info
@@ -221,9 +229,13 @@ class MDNSService:
         if was_registered:
             try:
                 self._zeroconf.unregister_service(self._service_info)
-                self._zeroconf.close()
             except Exception as e:
                 decky.logger.error(f"Failed to unregister mDNS: {e}")
+            finally:
+                try:
+                    self._zeroconf.close()
+                except Exception as e:
+                    decky.logger.error(f"Failed to close mDNS: {e}")
         self._zeroconf = None
         self._service_info = None
         self._current_ip = None

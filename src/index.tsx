@@ -165,7 +165,7 @@ export default definePlugin(() => {
   initWrapperPath();
 
   // Let the user know about a newer release without opening the panel.
-  setTimeout(notifyIfUpdateAvailable, 15_000);
+  const updateNoticeTimer = setTimeout(notifyIfUpdateAvailable, 15_000);
 
   // Patch the game context menu (lazy lookup, first call resolves the component).
   const menuPatches = contextMenuPatch(getLibraryContextMenu());
@@ -175,6 +175,7 @@ export default definePlugin(() => {
     content: <CapyDeployPanel />,
     icon: <CapyIcon />,
     onDismount() {
+      clearTimeout(updateNoticeTimer);
       menuPatches?.unpatch();
       removeConsoleHook();
       stopBackgroundPolling();

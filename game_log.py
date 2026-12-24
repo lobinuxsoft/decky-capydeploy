@@ -27,7 +27,6 @@ class GameLogTailer:
     def __init__(self) -> None:
         self._task: Optional[asyncio.Task] = None
         self._send_fn: Optional[Callable[[dict], Awaitable[None]]] = None
-        self._current_appid: int = 0
         self._buffer: list[dict] = []
 
     @property
@@ -37,7 +36,6 @@ class GameLogTailer:
     def start(self, appid: int, send_fn: Callable[[dict], Awaitable[None]]) -> None:
         """Start tailing the most recent log file for the given appid."""
         self.stop()
-        self._current_appid = appid
         self._send_fn = send_fn
         self._buffer = []
         self._task = asyncio.get_event_loop().create_task(self._run(appid))
@@ -50,7 +48,6 @@ class GameLogTailer:
             self._task = None
             decky.logger.info("Game log tailer stopped")
         self._buffer = []
-        self._current_appid = 0
 
     async def _run(self, appid: int) -> None:
         """Main loop: find log file, tail it, flush batches."""

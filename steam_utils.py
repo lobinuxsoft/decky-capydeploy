@@ -7,8 +7,6 @@ import os
 from pathlib import Path
 from typing import Optional
 
-import decky  # type: ignore
-
 
 def _is_usable_ipv4(ip: str) -> bool:
     """True if the IP is a non-loopback, non-link-local IPv4 address."""
