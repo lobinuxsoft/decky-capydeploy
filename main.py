@@ -23,7 +23,7 @@ if os.path.isdir(PY_MODULES_DIR) and PY_MODULES_DIR not in sys.path:
 import decky  # type: ignore
 from settings import SettingsManager  # type: ignore
 
-from steam_utils import detect_platform, expand_path
+from steam_utils import detect_platform, expand_path, get_device_model, get_os_name
 from mdns_service import MDNSService
 from pairing import PairingManager
 from artwork import set_shortcut_icon, set_shortcut_icon_from_url
@@ -241,6 +241,16 @@ class Plugin:
             "telemetryEnabled": self.settings.getSetting("telemetry_enabled", False),
             "telemetryInterval": self.settings.getSetting("telemetry_interval", 2),
             "consoleLogEnabled": self.settings.getSetting("console_log_enabled", False),
+        }
+
+    async def get_report_info(self) -> dict:
+        """Facts for "Report a problem". They end up in a public issue, so
+        never add names, addresses, paths, tokens or logs here."""
+        return {
+            "pluginVersion": PLUGIN_VERSION,
+            "deckyVersion": getattr(decky, "DECKY_VERSION", ""),
+            "os": get_os_name(),
+            "device": get_device_model(),
         }
 
     async def get_event(self, event_name: str) -> Optional[dict]:

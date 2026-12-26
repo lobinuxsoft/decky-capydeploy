@@ -89,6 +89,38 @@ def detect_platform() -> str:
     return "linux"
 
 
+def get_os_name() -> str:
+    """OS name and version from os-release, or an empty string.
+
+    VERSION_ID is added when PRETTY_NAME doesn't carry it: SteamOS only
+    calls itself "SteamOS".
+    """
+    fields = {}
+    try:
+        with open("/etc/os-release", "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                key, sep, value = line.strip().partition("=")
+                if sep:
+                    fields[key] = value.strip("\"'")
+    except OSError:
+        return ""
+    name = fields.get("PRETTY_NAME") or fields.get("NAME", "")
+    version = fields.get("VERSION_ID", "")
+    return name if version in name else f"{name} {version}".strip()
+
+
+def get_device_model() -> str:
+    """Device vendor and model from DMI (e.g. "Valve Galileo"), or an empty string."""
+    parts = []
+    for name in ("sys_vendor", "product_name"):
+        try:
+            with open(f"/sys/class/dmi/id/{name}", "r", encoding="utf-8", errors="replace") as f:
+                parts.append(f.read().strip())
+        except OSError:
+            pass
+    return " ".join(p for p in parts if p)
+
+
 def get_user_home() -> str:
     """Get the real user home directory (not /root when running as service).
 

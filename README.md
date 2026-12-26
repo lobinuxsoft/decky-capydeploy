@@ -29,6 +29,7 @@ A [Decky Loader](https://decky.xyz/) plugin that acts as a CapyDeploy Agent insi
 - **Real-time notifications** — Toast notifications for game installs
 - **Progress tracking** — See transfer progress in the panel
 - **Secure pairing** — 6-digit code on first connection, token stored for future sessions
+- **Problem reports** — "Report a problem" shows a QR code that opens a prefilled GitHub issue on your phone
 
 ### How It Compares
 
@@ -150,7 +151,7 @@ decky-capydeploy/
 This repo contains **only the Decky Loader plugin**. It is maintained as a standalone repository because the [Decky Plugin Store](https://plugins.deckbrew.xyz/) requires plugins to be in their own repos (referenced as git submodules).
 
 - **Main project**: [lobinuxsoft/capydeploy](https://github.com/lobinuxsoft/capydeploy)
-- **Issues & discussions**: Please use the [main project's issues](https://github.com/lobinuxsoft/capydeploy/issues) for bugs and feature requests
+- **Issues & discussions**: Please use the [main project's issues](https://github.com/lobinuxsoft/capydeploy/issues) for bugs and feature requests. **Report a problem** in the plugin's panel opens the bug form with the plugin, Decky, OS and device versions filled in; you see them first, and nothing is sent until you submit the form
 - **Documentation**: [lobinuxsoft.github.io/capydeploy](https://lobinuxsoft.github.io/capydeploy)
 
 ## Contributing

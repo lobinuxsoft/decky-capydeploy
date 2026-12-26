@@ -6,7 +6,7 @@ Thank you for your interest in contributing! This plugin is part of the [CapyDep
 
 This repo contains only the Decky Loader plugin. For bugs, feature requests, and discussions, please use the **main project**:
 
-- **Bugs**: [capydeploy/issues](https://github.com/lobinuxsoft/capydeploy/issues)
+- **Bugs**: **Report a problem** in the plugin's panel, or [capydeploy/issues](https://github.com/lobinuxsoft/capydeploy/issues)
 - **Features**: [capydeploy/issues](https://github.com/lobinuxsoft/capydeploy/issues)
 - **Questions**: [capydeploy/discussions](https://github.com/lobinuxsoft/capydeploy/discussions)
 
