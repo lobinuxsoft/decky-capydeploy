@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 For the full CapyDeploy project changelog, see the [main project](https://github.com/lobinuxsoft/capydeploy/blob/master/CHANGELOG.md).
 
+## [1.5.0](https://github.com/lobinuxsoft/decky-capydeploy/compare/v1.4.3...v1.5.0) (2026-12-26)
+
+
+### Features
+
+* report a problem from the plugin with a QR code ([69b9f50](https://github.com/lobinuxsoft/decky-capydeploy/commit/69b9f5006386a6881c686ed8a1fd95de6c8f4bc6))
+* report a problem from the plugin with a QR code ([c8ba333](https://github.com/lobinuxsoft/decky-capydeploy/commit/c8ba3333cfff53728e84ca7a0b49b2a3b4a931d3))
+
 ## [1.4.3](https://github.com/lobinuxsoft/decky-capydeploy/compare/v1.4.2...v1.4.3) (2026-12-24)
 
 
