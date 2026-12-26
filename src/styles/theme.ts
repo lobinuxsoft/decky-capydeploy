@@ -599,6 +599,52 @@ export function getModalCSS(): string {
     z-index: -1;
   }
 
+  /* ── Problem report (QR code + details) ─────────────────── */
+
+  .cd-report-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+  }
+
+  .cd-report-qr {
+    width: 300px;
+    height: 300px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+  }
+
+  .cd-report-qr svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .cd-report-text {
+    flex: 1 1 240px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 0.85em;
+    color: ${colors.disabled};
+  }
+
+  .cd-report-env {
+    margin: 0;
+    padding: 10px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: monospace;
+    color: ${colors.foreground};
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(6, 182, 212, 0.2);
+    border-radius: 8px;
+  }
+
   /* ── Modal input wrapper ────────────────────────────────── */
 
   .cd-modal-input-wrap {

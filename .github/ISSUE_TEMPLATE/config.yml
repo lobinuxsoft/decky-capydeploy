@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Security problems
+    url: https://github.com/lobinuxsoft/decky-capydeploy/security/policy
+    about: Report vulnerabilities in private, never in a public issue
   - name: CapyDeploy Hub / Desktop Agent Issues
     url: https://github.com/lobinuxsoft/capydeploy/issues
     about: For bugs or features related to the Hub or Desktop Agent, use the main project

@@ -8,6 +8,10 @@ body:
       value: |
         Thanks for reporting a bug! If this affects the CapyDeploy Hub or Desktop Agent, please report it in the [main project](https://github.com/lobinuxsoft/capydeploy/issues) instead.
 
+        **Issues are public.** Leave out pairing codes, tokens, IP addresses, and user or game names you want to keep private.
+
+        **Is it a security problem?** Don't open an issue: follow the [security policy](https://github.com/lobinuxsoft/decky-capydeploy/security/policy) to report it in private.
+
   - type: textarea
     id: description
     attributes:
@@ -47,7 +51,7 @@ body:
     id: logs
     attributes:
       label: Relevant Logs
-      description: Check ~/homebrew/logs/CapyDeploy/ for plugin logs
+      description: The plugin logs are in `~/homebrew/logs/CapyDeploy/`. Remove pairing codes, tokens, IP addresses and personal paths before pasting them.
       render: shell
 
   - type: checkboxes
